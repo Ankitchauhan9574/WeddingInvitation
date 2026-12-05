@@ -153,10 +153,15 @@ footer .darshan{margin:14px 0 6px}
 footer .darshan b{display:block;color:var(--zari-lt)}
 footer .mangal{font:700 1.15rem/2 var(--body);margin:12px 0 22px}
 
-/* ---------- floating WhatsApp ---------- */
+/* ---------- floating WhatsApp & music ---------- */
 .wa{position:fixed;z-index:40;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:#128c4a;color:#fff;border:2px solid #fff;box-shadow:0 6px 18px rgba(0,0,0,.4);transition:opacity .3s,transform .3s,visibility .3s}
-.wa.away{opacity:0;transform:scale(.6);visibility:hidden}
+.wa.away,.bgm.away{opacity:0;transform:scale(.6);visibility:hidden}
 .wa svg{width:30px;height:30px}
+.bgm{position:fixed;z-index:40;left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--gharchola);color:var(--zari-lt);border:2px solid var(--zari);box-shadow:0 6px 18px rgba(0,0,0,.4);cursor:pointer;transition:opacity .3s,transform .3s,visibility .3s}
+.bgm svg{width:24px;height:24px}
+.bgm .slash{display:none}
+.bgm.off{opacity:.78;background:#4d0512}
+.bgm.off .slash{display:block}
 #petals{position:fixed;inset:0;width:100%;height:100%;z-index:120;pointer-events:none}
 
 /* ---------- opening doors ---------- */
@@ -407,6 +412,8 @@ footer .mangal{font:700 1.15rem/2 var(--body);margin:12px 0 22px}
 </footer>
 </main>
 
+<audio id="bgm" src="music.mp3" loop preload="auto"></audio>
+<button class="bgm away" id="bgmBtn" type="button" aria-label="સંગીત બંધ કરો" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/><path class="slash" d="M3 3l18 18" stroke-width="2.4"/></svg></button>
 <a class="wa away" id="waFloat" href="https://wa.me/919574235458" target="_blank" rel="noopener" aria-label="WhatsApp પર પૂછપરછ કરો"><svg class="ic" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 6C13 6 5 13.5 5 23c0 3.500 1.200 6.800 3.300 9.500L6 42l10-3c2.500 1 5.200 1.500 8 1.500c11 0 19-7.500 19-17.500S35 6 24 6Z"/><path d="M17 23h.1M24 23h.1M31 23h.1" stroke-width="4.500"/></svg></a>
 
 <script>
@@ -463,20 +470,51 @@ footer .mangal{font:700 1.15rem/2 var(--body);margin:12px 0 22px}
     if (petals.length) requestAnimationFrame(fall); else running = false;
   }
 
-  /* ---- દરવાજા ---- */
-  const cover = $('#cover'), page = $('#kankotri');
-  let closing;
+  /* ---- સંગીત અને દરવાજા ---- */
+  const cover = $('#cover'), page = $('#kankotri'), bgm = $('#bgm'), bgmBtn = $('#bgmBtn');
+  let closing, userMuted = false;
+  function syncBgmBtn() {
+    const off = bgm.paused;
+    bgmBtn.classList.toggle('off', off);
+    bgmBtn.setAttribute('aria-pressed', String(off));
+    bgmBtn.setAttribute('aria-label', off ? 'સંગીત ચાલુ કરો' : 'સંગીત બંધ કરો');
+  }
+  function playBgm(restart) {
+    if (!bgm) return;
+    if (restart && bgm.readyState > 0) bgm.currentTime = 0;
+    const p = bgm.play();
+    if (p && p.then) p.then(syncBgmBtn).catch(syncBgmBtn);
+    else syncBgmBtn();
+  }
+  bgm.addEventListener('play', syncBgmBtn);
+  bgm.addEventListener('pause', syncBgmBtn);
+  bgmBtn.addEventListener('click', () => {
+    if (bgm.paused) { userMuted = false; playBgm(false); }
+    else { userMuted = true; bgm.pause(); }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) bgm.pause();
+    else if (!userMuted && cover.classList.contains('open')) playBgm(false);
+  });
   document.body.classList.add('lock');
   cover.addEventListener('click', () => {
     if (cover.classList.contains('open')) return;
     cover.classList.add('open');
     document.body.classList.remove('lock');
     page.classList.add('play');
+    userMuted = false;
+    bgmBtn.hidden = false;
+    requestAnimationFrame(() => bgmBtn.classList.remove('away'));
+    playBgm(true);
     drop(70, null, 0, innerHeight * .35);
     closing = setTimeout(() => { cover.hidden = true; }, calm ? 0 : 1900);
   });
   $('#replay').addEventListener('click', () => {
     clearTimeout(closing);
+    bgm.pause();
+    bgm.currentTime = 0;
+    bgmBtn.classList.add('away');
+    bgmBtn.hidden = true;
     scrollTo({ top: 0, behavior: 'instant' });
     page.classList.remove('play');
     cover.hidden = false; void cover.offsetWidth;
